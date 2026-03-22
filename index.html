@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Aether — Weather Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500;600&family=Fraunces:ital,opsz,wght@0,9..144,200;0,9..144,400;1,9..144,300&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<!-- ░░ SCENE LAYER ░░ -->
+<div id="scene">
+  <canvas id="particleCanvas"></canvas>
+  <div class="scene-gradient" id="sceneGradient"></div>
+  <div class="scene-overlay"></div>
+</div>
+
+<!-- ░░ TOAST CONTAINER ░░ -->
+<div id="toastContainer" aria-live="polite"></div>
+
+<!-- ░░ APP ░░ -->
+<div class="app" id="app">
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-icon" width="22" height="22" viewBox="0 0 24 24" fill="none">
+        <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" fill="currentColor"/>
+      </svg>
+      <span>Aether</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="icon-btn" id="favBtn" title="Favorites" aria-label="Favorites">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+      </button>
+      <button class="unit-pill" id="unitToggle">°C / °F</button>
+      <button class="icon-btn" id="themeBtn" title="Toggle theme" aria-label="Toggle theme">
+        <svg id="themeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- SEARCH -->
+  <div class="search-area">
+    <div class="search-wrap" id="searchWrap">
+      <button class="locate-btn" id="locateBtn" title="Use my location">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>
+      </button>
+      <input class="search-input" id="searchInput" type="text" placeholder="Search city or place…" autocomplete="off" spellcheck="false"/>
+      <button class="search-go" id="searchBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      </button>
+    </div>
+
+    <!-- Suggestions dropdown -->
+    <div class="suggestions" id="suggestions" role="listbox"></div>
+
+    <!-- Search history -->
+    <div class="history-row" id="historyRow">
+      <span class="history-label">Recent</span>
+      <div class="history-chips" id="historyChips"></div>
+      <button class="clear-history" id="clearHistory">Clear</button>
+    </div>
+  </div>
+
+  <!-- FAVORITES PANEL -->
+  <div class="fav-panel hidden" id="favPanel">
+    <div class="fav-panel-header">
+      <span>Saved Places</span>
+      <button class="icon-btn" id="closeFavBtn">✕</button>
+    </div>
+    <div class="fav-list" id="favList"></div>
+    <p class="fav-empty" id="favEmpty">No saved places yet.<br>Search a city and tap ♡ to save it.</p>
+  </div>
+
+  <!-- ░░ LOADING SKELETON ░░ -->
+  <div class="skeleton-wrap" id="skeletonWrap">
+    <div class="skel-hero">
+      <div class="skel skel-city"></div>
+      <div class="skel skel-temp"></div>
+      <div class="skel skel-cond"></div>
+    </div>
+    <div class="skel-stats">
+      <div class="skel skel-stat" style="--d:.1s"></div>
+      <div class="skel skel-stat" style="--d:.15s"></div>
+      <div class="skel skel-stat" style="--d:.2s"></div>
+      <div class="skel skel-stat" style="--d:.25s"></div>
+    </div>
+  </div>
+
+  <!-- ░░ ERROR STATE ░░ -->
+  <div class="error-wrap hidden" id="errorWrap">
+    <div class="error-card">
+      <div class="error-emoji" id="errorEmoji">⚡</div>
+      <h3 class="error-title" id="errorTitle">Something went wrong</h3>
+      <p class="error-body" id="errorBody">Unable to fetch weather data.</p>
+      <button class="retry-btn" id="retryBtn">Try Again</button>
+    </div>
+  </div>
+
+  <!-- ░░ MAIN WEATHER ░░ -->
+  <main class="weather-main hidden" id="weatherMain">
+
+    <!-- HERO -->
+    <section class="hero">
+      <div class="hero-left">
+        <div class="location-row">
+          <span class="loc-dot">◉</span>
+          <h1 class="city" id="city">—</h1>
+          <span class="country" id="country"></span>
+          <button class="fav-toggle" id="favToggle" title="Save to favorites">♡</button>
+        </div>
+        <p class="local-time" id="localTime"></p>
+
+        <div class="temp-row">
+          <span class="temp-big" id="tempBig">—</span>
+          <div class="temp-aside">
+            <span class="condition-label" id="condLabel">—</span>
+            <span class="feels" id="feelsLike">—</span>
+            <span class="feels-note" id="feelsNote"></span>
+          </div>
+        </div>
+
+        <div class="hi-lo">
+          <span>↑ <b id="tempHigh">—</b></span>
+          <span class="divider-dot">·</span>
+          <span>↓ <b id="tempLow">—</b></span>
+        </div>
+      </div>
+
+      <div class="hero-right">
+        <div class="wx-icon-wrap" id="wxIconWrap">
+          <div class="wx-icon" id="wxIcon">—</div>
+          <div class="wx-halo" id="wxHalo"></div>
+        </div>
+        <div class="aqi-badge" id="aqiBadge" title="Air Quality Index"></div>
+      </div>
+    </section>
+
+    <!-- SMART INSIGHT BAR -->
+    <div class="insight-bar" id="insightBar">
+      <span class="insight-icon" id="insightIcon">✨</span>
+      <span class="insight-text" id="insightText"></span>
+    </div>
+
+    <!-- STATS GRID -->
+    <section class="stats-grid">
+      <div class="stat-card" style="--i:0">
+        <div class="stat-header"><span class="stat-icon">💧</span><span class="stat-name">Humidity</span></div>
+        <div class="stat-val" id="statHumidity">—</div>
+        <div class="stat-bar"><div class="stat-fill" id="humidityBar"></div></div>
+      </div>
+      <div class="stat-card" style="--i:1">
+        <div class="stat-header"><span class="stat-icon">🌬</span><span class="stat-name">Wind</span></div>
+        <div class="stat-val" id="statWind">—</div>
+        <div class="wind-dir" id="windDir">
+          <div class="wind-compass"><div class="wind-needle" id="windNeedle"></div></div>
+        </div>
+      </div>
+      <div class="stat-card" style="--i:2">
+        <div class="stat-header"><span class="stat-icon">👁</span><span class="stat-name">Visibility</span></div>
+        <div class="stat-val" id="statVis">—</div>
+        <div class="stat-sub" id="visLabel">—</div>
+      </div>
+      <div class="stat-card" style="--i:3">
+        <div class="stat-header"><span class="stat-icon">☀️</span><span class="stat-name">UV Index</span></div>
+        <div class="stat-val" id="statUV">—</div>
+        <div class="uv-scale" id="uvScale">
+          <div class="uv-track"><div class="uv-thumb" id="uvThumb"></div></div>
+          <div class="uv-label" id="uvLabel">—</div>
+        </div>
+      </div>
+      <div class="stat-card" style="--i:4">
+        <div class="stat-header"><span class="stat-icon">🌡</span><span class="stat-name">Pressure</span></div>
+        <div class="stat-val" id="statPressure">—</div>
+        <div class="stat-sub" id="pressureLabel">—</div>
+      </div>
+      <div class="stat-card" style="--i:5">
+        <div class="stat-header"><span class="stat-icon">🌅</span><span class="stat-name">Sun</span></div>
+        <div class="sun-row">
+          <div><div class="sun-label">Rise</div><div class="sun-val" id="sunRise">—</div></div>
+          <div class="sun-arc-wrap"><canvas id="sunArc" width="80" height="44"></canvas></div>
+          <div><div class="sun-label">Set</div><div class="sun-val" id="sunSet">—</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOURLY -->
+    <section class="hourly-section">
+      <h2 class="section-title">Hourly <em>Forecast</em></h2>
+      <div class="hourly-track" id="hourlyTrack"></div>
+    </section>
+
+    <!-- 7-DAY -->
+    <section class="forecast-section">
+      <h2 class="section-title">7-Day <em>Outlook</em></h2>
+      <div class="forecast-list" id="forecastList"></div>
+    </section>
+
+    <!-- LIVE MAP -->
+    <section class="map-card">
+      <div class="map-header">
+        <div class="map-title">
+          <span class="map-title-icon">🗺</span>
+          Weather Map
+        </div>
+        <div class="map-layers">
+          <button class="map-layer-btn active" data-layer="precipitation_new">Rain</button>
+          <button class="map-layer-btn" data-layer="clouds_new">Clouds</button>
+          <button class="map-layer-btn" data-layer="wind_new">Wind</button>
+          <button class="map-layer-btn" data-layer="temp_new">Temp</button>
+        </div>
+      </div>
+      <div id="wx-map-canvas"></div>
+    </section>
+
+  </main>
+
+  <footer class="app-footer">
+    Powered by <a href="https://openweathermap.org" target="_blank" rel="noopener">OpenWeatherMap</a>
+    &nbsp;·&nbsp; Aether © 2025
+  </footer>
+
+</div><!-- /app -->
+
+<script src="script.js"></script>
+</body>
+</html>
